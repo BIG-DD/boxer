@@ -18,12 +18,24 @@ Thumbs.db
 
 # Coverage
 .coverage
+.coverage.*
 tests/htmlcov/
 htmlcov/
 
-# Environment
+# Virtual environments
+boxer/
+venv/
+.venv/
+env/
+.env/
+
+# Environment variables
 .env
+.env.local
+
+# Python packaging
 *.egg
+*.whl
 
 # Checkpoints
 ckpts/
@@ -33,6 +45,26 @@ sample_data/
 
 # Visualization output
 output/
+results/
 
 # ImGui
 imgui.ini
+
+# Testing / type checking
+.pytest_cache/
+.mypy_cache/
+.pytype/
+*.pyi.bak
+
+# Logs
+*.log
+logs/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Temporary files
+*.tmp
+*.bak
+*.orig

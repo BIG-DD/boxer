@@ -148,6 +148,79 @@ python view_prompt.py --input scene0707_00
 
 ![ScanNet Prompt](docs/images/scannet_screenshot.jpg)
 
+## Demo #8: Running on Generic RGB+Depth Data (DepthCamLoader)
+
+`detect3d.py` is a self-contained script for 3D object detection from any aligned RGB+depth image sequence — no trajectory, no special dataset format required. This is the easiest way to run Boxer on your own data.
+
+### Input Format
+
+Prepare a directory with the following files:
+
+```
+my_data/
+├── camera_intrinsics.json   # Pinhole calibration
+├── rgb_0001.jpg             # RGB images  (named rgb_<stem>.jpg)
+├── depth_0001.npy           # Depth maps   (named depth_<stem>.npy, float32, mm)
+├── rgb_0002.jpg
+├── depth_0002.npy
+└── ...
+```
+
+`camera_intrinsics.json` format:
+```json
+{
+  "fx": 525.0,
+  "fy": 525.0,
+  "cx": 319.5,
+  "cy": 239.5,
+  "width": 640,
+  "height": 480
+}
+```
+
+Depth maps must be `float32` NumPy arrays with values in **millimeters** (mm). Each depth file must have a matching RGB file with the same stem.
+
+### Running detect3d.py
+
+```bash
+# Basic usage — built-in labels (chair, table, sofa, bed, desk, cabinet, ...)
+python detect3d.py --data_dir my_data/
+
+# Custom labels
+python detect3d.py --data_dir my_data/ --labels "chair,table,laptop,cup"
+
+# Process only the first 10 frames
+python detect3d.py --data_dir my_data/ --max_n 10
+
+# Every other frame, lower thresholds
+python detect3d.py --data_dir my_data/ --skip_n 2 --thresh2d 0.15 --thresh3d 0.25
+
+# Custom checkpoint and output directory
+python detect3d.py --data_dir my_data/ --ckpt ckpts/my_ckpt.ckpt --output_dir results/
+```
+
+### Outputs
+
+Results are saved to `output/<dir_name>/`:
+- `<stem>_3d.jpg` — RGB image with projected 3D bounding boxes and legend
+
+### CLI Reference for detect3d.py
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--data_dir` | *(required)* | Input directory with RGB, depth, and intrinsics |
+| `--labels` | `chair,table,sofa,...` | Comma-separated object labels |
+| `--thresh2d` | `0.2` | 2D detection confidence threshold |
+| `--thresh3d` | `0.3` | 3D box confidence threshold |
+| `--max_n` | *all* | Max number of frames to process |
+| `--skip_n` | `1` | Process every N-th frame |
+| `--ckpt` | *auto* | BoxerNet checkpoint path |
+| `--output_dir` | `output/` | Output directory |
+
+### Gravity Convention
+
+The loader assumes the camera Y-axis points **downward** (standard for a forward-facing camera). Gravity is mapped to the -Z world axis via an internal Y→Z swap rotation. If your camera has a different orientation you may need to modify the `_T_wr_data` in `loaders/depth_cam_loader.py`.
+
 ## run_boxer.py Usage Details
 
 The pipeline supports optional **online 3D tracking** (`--track`) for temporal consistency and **offline 3D fusion** (`--fuse`) for merging detections across frames after all detections have been made.
@@ -221,6 +294,8 @@ boxer/
 ├── run_boxer.py              # Main entry point (headless detection + lifting)
 ├── view_prompt.py            # Interactive demo (2D prompts + OWL text detection)
 ├── view_fusion.py            # View pre-computed 3D bounding boxes
+├── view_tracker.py           # View online 3D tracker results
+├── detect3d.py               # Simple 3D detection from aligned RGB+depth (no trajectory)
 ├── boxernet/
 │   ├── boxernet.py           # BoxerNet model (encode → cross-attend → predict)
 │   └── dinov3_wrapper.py     # DINOv3 backbone wrapper
@@ -232,7 +307,8 @@ boxer/
 │   ├── aria_loader.py        # Project Aria data loader
 │   ├── ca_loader.py          # CA-1M dataset loader
 │   ├── omni_loader.py        # Omni3D dataset loader
-│   └── scannet_loader.py     # ScanNet dataset loader
+│   ├── scannet_loader.py     # ScanNet dataset loader
+│   └── depth_cam_loader.py   # Generic aligned RGB+depth loader (any camera)
 ├── scripts/
 │   ├── download_ckpts.sh     # Download model checkpoints
 │   ├── download_aria_data.sh # Download sample Aria sequences

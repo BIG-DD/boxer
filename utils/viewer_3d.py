@@ -771,6 +771,39 @@ def build_seq_ctx(input_path, dataset_type):
             "uid_to_p3": None,
             "sdp_global": None,
         }
+    elif dataset_type == "depthcam":
+        from loaders.depth_cam_loader import DepthCamLoader
+
+        loader = DepthCamLoader(input_path, max_frames=None)
+        n = loader.length
+        T_wr_data = torch.tensor(
+            [1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0], dtype=torch.float32
+        )
+        cam = loader.pinhole_from_K(
+            loader.img_w, loader.img_h,
+            loader.fx, loader.fy, loader.cx, loader.cy,
+        ).float()
+        traj = [PoseTW(T_wr_data.clone()).float() for _ in range(n)]
+        calibs = [cam.clone() for _ in range(n)]
+        rgb_timestamps = np.array(
+            [i * 100_000_000 for i in range(n)], dtype=np.int64
+        )
+        return {
+            "source": "depthcam",
+            "loader": loader,
+            "rgb_num_frames": n,
+            "rgb_timestamps": rgb_timestamps,
+            "rgb_images": None,
+            "is_nebula": True,
+            "traj": traj,
+            "pose_ts": rgb_timestamps,
+            "calibs": calibs,
+            "calib_ts": rgb_timestamps,
+            "time_to_uids_slaml": None,
+            "time_to_uids_slamr": None,
+            "uid_to_p3": None,
+            "sdp_global": None,
+        }
     else:
         return None
 
@@ -805,6 +838,10 @@ def resolve_input(input_str):
             elif os.path.exists(legacy):
                 input_path = legacy
         seq_name = input_path.rstrip("/").split("/")[-1]
+        if os.path.isdir(input_path) and os.path.exists(
+            os.path.join(input_path, "camera_intrinsics.json")
+        ):
+            return input_path, "depthcam", seq_name
         return input_path, "aria", seq_name
 
 
@@ -3150,6 +3187,19 @@ class SequenceOBBViewer(OBBViewer):
             tag = self._loader.image_tags[idx]
             img_path = os.path.join(self._loader.data_dir, tag + ".wide", "image.png")
             img_bgr = cv2.imread(img_path)
+            if img_bgr is None:
+                return None
+            img = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+            self._rgb_lru_cache[ts_key] = img
+            if len(self._rgb_lru_cache) > self._rgb_lru_max_items:
+                self._rgb_lru_cache.popitem(last=False)
+        elif (
+            getattr(self, "_data_source", None) == "depthcam"
+            and self._loader is not None
+        ):
+            stem = self._loader.stems[idx]
+            rgb_path = os.path.join(self._loader.data_dir, f"rgb_{stem}.jpg")
+            img_bgr = cv2.imread(rgb_path)
             if img_bgr is None:
                 return None
             img = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
